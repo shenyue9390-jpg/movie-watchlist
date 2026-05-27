@@ -274,7 +274,31 @@ header .subtitle {
 }
 .modal-notes textarea:focus { border-color: var(--border-hover); }
 .modal-notes label { font-size: 11px; color: var(--text-tertiary); display: block; margin-bottom: 6px; letter-spacing: 0.5px; }
-.modal-actions { display: flex; gap: 8px; margin-top: 16px; }
+.modal-actions { display: flex; gap: 8px; margin-top: 16px; flex-wrap: wrap; }
+.modal-edit-title {
+  width: 100%; background: transparent; border: 1px solid transparent; border-radius: 4px;
+  color: var(--text-primary); font-size: 18px; font-weight: 650; font-family: inherit;
+  padding: 2px 4px; margin: -2px 0 4px -4px; outline: none; letter-spacing: -0.2px;
+  transition: border-color var(--dur-fast);
+}
+.modal-edit-title:focus { border-color: var(--border-hover); background: rgba(255,255,255,0.02); }
+.modal-edit-sm {
+  background: transparent; border: 1px solid transparent; border-radius: 4px;
+  color: var(--text-secondary); font-size: 12px; font-family: inherit;
+  padding: 3px 5px; outline: none; transition: border-color var(--dur-fast);
+}
+.modal-edit-sm:focus { border-color: var(--border-hover); background: rgba(255,255,255,0.02); color: var(--text-primary); }
+.modal-edit-fields { display: flex; gap: 4px; margin-bottom: 6px; flex-wrap: wrap; }
+/* TMDB Picker */
+.tmdb-picker { margin-top: 12px; display: flex; gap: 8px; overflow-x: auto; padding-bottom: 8px; }
+.tmdb-pick-item {
+  flex-shrink: 0; width: 90px; cursor: pointer; border-radius: var(--radius-sm);
+  border: 2px solid transparent; overflow: hidden; text-align: center;
+  transition: border-color var(--dur-fast); background: rgba(255,255,255,0.02);
+}
+.tmdb-pick-item:hover, .tmdb-pick-item.sel { border-color: var(--accent); }
+.tmdb-pick-item img { width: 90px; height: 130px; object-fit: cover; display: block; }
+.tmdb-pick-item .pick-label { font-size: 10px; padding: 4px 4px 6px; color: var(--text-secondary); line-height: 1.2; }
 .modal-actions button {
   flex: 1; padding: 12px; border-radius: var(--radius-md);
   font-size: 14px; font-weight: 550; cursor: pointer; font-family: inherit;
@@ -582,10 +606,15 @@ header .subtitle {
   <div class="modal-sheet" id="modalSheet">
     <div class="modal-handle"></div>
     <div class="modal-header">
-      <div class="modal-poster" id="modalPoster"></div>
+      <div class="modal-poster" id="modalPoster" onclick="document.getElementById('modalPosterUrl').focus()" title="点击修改海报URL"></div>
       <div class="modal-meta">
-        <h3 id="modalTitle"></h3>
-        <div class="meta-row" id="modalMeta"></div>
+        <input class="modal-edit-title" id="modalTitle" placeholder="电影名称">
+        <div class="modal-edit-fields">
+          <input class="modal-edit-sm" id="modalYear" placeholder="年份" style="width:56px">
+          <input class="modal-edit-sm" id="modalDirector" placeholder="导演" style="width:100px">
+          <input class="modal-edit-sm" id="modalGenre" placeholder="类型" style="flex:1">
+        </div>
+        <input class="modal-edit-sm" id="modalPosterUrl" placeholder="海报图片URL" style="width:100%;margin-top:4px;font-size:11px">
         <div class="modal-stars" id="modalStars"></div>
       </div>
     </div>
@@ -595,8 +624,10 @@ header .subtitle {
     </div>
     <div class="modal-actions">
       <button class="btn-primary" id="modalToggle">标记已看</button>
+      <button class="btn-ghost" id="modalReSearch">重搜 TMDB 海报</button>
       <button class="btn-danger" id="modalDelete">删除</button>
     </div>
+    <div class="tmdb-picker" id="tmdbPicker" style="display:none"></div>
   </div>
 </div>
 
@@ -694,7 +725,8 @@ async function fetchMissingPosters() {
   let found = 0;
   for (const m of needPoster) {
     try {
-      const res = await fetch(`https://api.themoviedb.org/3/search/movie?api_key=${encodeURIComponent(settings.apiKey)}&query=${encodeURIComponent(m.title)}&language=zh-CN&page=1`);
+      const query = m.year ? `${m.title} year:${m.year}` : m.title;
+      const res = await fetch(`https://api.themoviedb.org/3/search/movie?api_key=${encodeURIComponent(settings.apiKey)}&query=${encodeURIComponent(query)}&language=zh-CN&page=1`);
       if (!res.ok) continue;
       const data = await res.json();
       const match = (data.results || [])[0];
@@ -958,8 +990,11 @@ function openModal(id) {
   if (!m) return;
   document.getElementById('modalPoster').innerHTML = m.poster
     ? `<img src="${m.poster}" alt="" loading="lazy">` : '<div class="no-poster" style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;font-size:32px">🎬</div>';
-  document.getElementById('modalTitle').textContent = m.title;
-  document.getElementById('modalMeta').innerHTML = [m.year, m.director ? '导演：'+m.director : '', m.genre].filter(Boolean).join(' · ');
+  document.getElementById('modalTitle').value = m.title;
+  document.getElementById('modalYear').value = m.year || '';
+  document.getElementById('modalDirector').value = m.director || '';
+  document.getElementById('modalGenre').value = m.genre || '';
+  document.getElementById('modalPosterUrl').value = m.poster || '';
   document.getElementById('modalNotes').value = m.notes || '';
   document.getElementById('modalStars').innerHTML = [1,2,3,4,5].map(s =>
     `<button class="star-btn${m.rating && m.rating >= s ? ' filled' : ''}" data-rating="${s}">★</button>`
@@ -970,16 +1005,75 @@ function openModal(id) {
   document.getElementById('modalToggle').textContent = m.watched ? '标记未看' : '标记已看';
   document.getElementById('modalToggle').onclick = () => { toggleWatched(id); closeModal(); };
   document.getElementById('modalDelete').onclick = () => { if(confirm('确认删除 "'+m.title+'"？')){deleteMovie(id);closeModal();} };
+  document.getElementById('modalReSearch').onclick = () => reSearchTMDB(id);
+  document.getElementById('tmdbPicker').style.display = 'none';
+  document.getElementById('tmdbPicker').innerHTML = '';
+  // Live poster URL preview
+  document.getElementById('modalPosterUrl').oninput = function() {
+    const url = this.value.trim();
+    document.getElementById('modalPoster').innerHTML = url
+      ? `<img src="${url}" alt="" loading="lazy" onerror="this.parentElement.innerHTML='<div class=\\'no-poster\\' style=\\'width:100%;height:100%;display:flex;align-items:center;justify-content:center;font-size:32px\\'>🎬</div>'">`
+      : '<div class="no-poster" style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;font-size:32px">🎬</div>';
+  };
   document.getElementById('modal').style.display = 'flex';
   document.body.style.overflow = 'hidden';
 }
 
 function closeModal() {
   const m = movies.find(m2 => m2.id === currentModalId);
-  if (m) { m.notes = document.getElementById('modalNotes').value; save(); renderCurrent(); }
+  if (m) {
+    m.title = document.getElementById('modalTitle').value.trim() || m.title;
+    m.year = document.getElementById('modalYear').value.trim() ? parseInt(document.getElementById('modalYear').value) || null : null;
+    m.director = document.getElementById('modalDirector').value.trim() || null;
+    m.genre = document.getElementById('modalGenre').value.trim() || null;
+    const url = document.getElementById('modalPosterUrl').value.trim();
+    m.poster = url || null;
+    m.notes = document.getElementById('modalNotes').value;
+    if (url && url !== m.poster) { m.poster = url; }
+    save(); renderCurrent();
+  }
   currentModalId = null;
   document.getElementById('modal').style.display = 'none';
   document.body.style.overflow = '';
+}
+
+async function reSearchTMDB(id) {
+  const m = movies.find(m2 => m2.id === id);
+  if (!m || !hasApiKey()) { toast('请先设置 TMDB API Key'); return; }
+  const picker = document.getElementById('tmdbPicker');
+  picker.style.display = 'flex';
+  picker.innerHTML = '<span style="color:var(--text-tertiary);font-size:12px;padding:8px">搜索中…</span>';
+  try {
+    const query = m.year ? `${m.title} year:${m.year}` : m.title;
+    const res = await fetch(`https://api.themoviedb.org/3/search/movie?api_key=${encodeURIComponent(settings.apiKey)}&query=${encodeURIComponent(query)}&language=zh-CN&page=1`);
+    const data = await res.json();
+    const results = (data.results || []).slice(0, 6);
+    if (!results.length) { picker.innerHTML = '<span style="color:var(--text-tertiary);font-size:12px;padding:8px">未找到结果</span>'; return; }
+    picker.innerHTML = results.map((r, i) => {
+      const posterUrl = r.poster_path ? `https://image.tmdb.org/t/p/w200${r.poster_path}` : '';
+      const year = r.release_date ? r.release_date.slice(0,4) : '';
+      return `
+      <div class="tmdb-pick-item" data-idx="${i}">
+        ${posterUrl ? `<img src="${posterUrl}" alt="">` : '<div style="width:90px;height:130px;display:flex;align-items:center;justify-content:center;font-size:24px;background:rgba(255,255,255,0.03)">🎬</div>'}
+        <div class="pick-label">${escHtml(r.title)}<br>${year}</div>
+      </div>`;
+    }).join('');
+    picker.querySelectorAll('.tmdb-pick-item').forEach(item => {
+      item.addEventListener('click', function() {
+        const r = results[parseInt(this.dataset.idx)];
+        const posterUrl = r.poster_path ? `https://image.tmdb.org/t/p/w342${r.poster_path}` : null;
+        m.poster = posterUrl;
+        m.genre = m.genre || (r.genre_ids || []).join('/');
+        document.getElementById('modalPosterUrl').value = posterUrl || '';
+        document.getElementById('modalPoster').innerHTML = posterUrl
+          ? `<img src="${posterUrl}" alt="" loading="lazy">` : '<div class="no-poster" style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;font-size:32px">🎬</div>';
+        picker.querySelectorAll('.tmdb-pick-item').forEach(el => el.classList.remove('sel'));
+        this.classList.add('sel');
+        save(); renderCurrent();
+        toast('已更新海报');
+      });
+    });
+  } catch(e) { picker.innerHTML = '<span style="color:var(--text-tertiary);font-size:12px;padding:8px">搜索失败</span>'; }
 }
 
 function rateMovie(id, rating) {
