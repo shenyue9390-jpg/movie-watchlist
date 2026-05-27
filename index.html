@@ -1,0 +1,755 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>电影清单</title>
+<style>
+/* ══════════════════════════════════════════
+   Design System — Cinema Watchlist
+   ══════════════════════════════════════════ */
+
+:root {
+  /* Palette — warm cinematic dark */
+  --bg-base: #08080d;
+  --bg-raised: rgba(255,255,255,0.025);
+  --bg-glass: rgba(18,18,26,0.7);
+  --border-subtle: rgba(255,255,255,0.06);
+  --border-default: rgba(255,255,255,0.10);
+  --border-hover: rgba(212,168,83,0.35);
+  --text-primary: #e4dfd8;
+  --text-secondary: #8a857d;
+  --text-tertiary: #5c5752;
+  --accent: #d4a853;
+  --accent-soft: #bf9642;
+  --accent-glow: rgba(212,168,83,0.12);
+  --accent-glow-strong: rgba(212,168,83,0.22);
+  --watched: #a8895a;
+  --watched-bg: rgba(168,137,90,0.06);
+  --danger: #c0392b;
+  --danger-bg: rgba(192,57,43,0.08);
+
+  /* Type scale */
+  --text-xs: 11px;   --lh-xs: 1.5;
+  --text-sm: 13px;   --lh-sm: 1.5;
+  --text-base: 15px; --lh-base: 1.55;
+  --text-md: 17px;   --lh-md: 1.45;
+  --text-lg: 20px;   --lh-lg: 1.35;
+  --text-xl: 26px;   --lh-xl: 1.25;
+  --text-2xl: 36px;  --lh-2xl: 1.15;
+
+  /* Spacing scale */
+  --space-xs: 4px;   --space-sm: 8px;   --space-md: 12px;
+  --space-lg: 16px;  --space-xl: 24px;  --space-2xl: 32px;
+  --space-3xl: 40px; --space-4xl: 56px;
+
+  /* Radii */
+  --radius-sm: 8px;  --radius-md: 12px; --radius-lg: 16px;
+  --radius-xl: 20px; --radius-full: 9999px;
+
+  /* Shadows */
+  --shadow-sm: 0 1px 2px rgba(0,0,0,0.3);
+  --shadow-md: 0 4px 12px rgba(0,0,0,0.4);
+  --shadow-lg: 0 8px 32px rgba(0,0,0,0.5);
+  --shadow-glow: 0 0 24px var(--accent-glow);
+
+  /* Transitions */
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --duration-fast: 150ms;
+  --duration-base: 250ms;
+  --duration-slow: 400ms;
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "PingFang SC", "Microsoft YaHei", sans-serif;
+  background: var(--bg-base);
+  color: var(--text-primary);
+  min-height: 100vh;
+  display: flex;
+  justify-content: center;
+  padding: 48px 20px 120px;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* ── Ambient background glow ── */
+body::before {
+  content: '';
+  position: fixed; inset: 0; pointer-events: none; z-index: 0;
+  background:
+    radial-gradient(ellipse 80% 50% at 50% 0%, rgba(212,168,83,0.04) 0%, transparent 70%),
+    radial-gradient(ellipse 40% 60% at 80% 50%, rgba(212,168,83,0.02) 0%, transparent 60%),
+    radial-gradient(ellipse 30% 50% at 20% 80%, rgba(180,140,80,0.02) 0%, transparent 60%);
+}
+
+.container { width: 100%; max-width: 560px; position: relative; z-index: 1; }
+
+/* ══════════════════════════════════════════
+   Header
+   ══════════════════════════════════════════ */
+
+header {
+  text-align: center;
+  margin-bottom: var(--space-4xl);
+}
+header h1 {
+  font-size: var(--text-2xl);
+  font-weight: 700;
+  letter-spacing: -0.8px;
+  background: linear-gradient(135deg, #e8c86a 0%, #d4a853 40%, #b8893a 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  margin-bottom: var(--space-sm);
+}
+header .subtitle {
+  font-size: var(--text-sm);
+  color: var(--text-tertiary);
+  letter-spacing: 0.3px;
+  font-weight: 420;
+}
+
+/* ══════════════════════════════════════════
+   Stats
+   ══════════════════════════════════════════ */
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--space-md);
+  margin-bottom: var(--space-3xl);
+}
+.stat-card {
+  background: var(--bg-glass);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  padding: 18px 12px;
+  text-align: center;
+  transition:
+    border-color var(--duration-base) var(--ease-out),
+    box-shadow var(--duration-base) var(--ease-out);
+  position: relative;
+  overflow: hidden;
+}
+.stat-card::after {
+  content: '';
+  position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(ellipse 100% 100% at 50% 0%, rgba(255,255,255,0.03) 0%, transparent 70%);
+  border-radius: inherit;
+}
+.stat-card:hover {
+  border-color: var(--border-hover);
+  box-shadow: var(--shadow-glow);
+}
+.stat-card .num {
+  font-size: 32px;
+  font-weight: 680;
+  color: var(--accent);
+  letter-spacing: -1px;
+  font-variant-numeric: tabular-nums;
+  font-family: "SF Mono", "JetBrains Mono", "Menlo", monospace;
+  line-height: 1;
+  transition: color var(--duration-base) var(--ease-out);
+}
+.stat-card:hover .num { color: #e8c86a; }
+.stat-card .label {
+  font-size: var(--text-xs);
+  color: var(--text-tertiary);
+  margin-top: 6px;
+  letter-spacing: 0.8px;
+  font-weight: 500;
+  text-transform: uppercase;
+}
+
+/* ══════════════════════════════════════════
+   Section headers
+   ══════════════════════════════════════════ */
+
+.section-title {
+  font-size: var(--text-xs);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 2px;
+  color: var(--text-tertiary);
+  margin-bottom: var(--space-md);
+  padding-left: 2px;
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+}
+.section-title::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--border-subtle);
+}
+
+/* ══════════════════════════════════════════
+   Movie Cards
+   ══════════════════════════════════════════ */
+
+.movie-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: var(--space-2xl);
+}
+
+.movie-item {
+  background: var(--bg-raised);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 14px 16px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  cursor: pointer;
+  transition:
+    border-color var(--duration-base) var(--ease-out),
+    box-shadow var(--duration-base) var(--ease-out),
+    transform var(--duration-base) var(--ease-out),
+    background var(--duration-base) var(--ease-out);
+  position: relative;
+  user-select: none;
+  opacity: 0;
+  transform: translateY(8px);
+  animation: itemSlideIn 0.5s var(--ease-out) forwards;
+}
+.movie-item:nth-child(1) { animation-delay: 0.05s; }
+.movie-item:nth-child(2) { animation-delay: 0.10s; }
+.movie-item:nth-child(3) { animation-delay: 0.15s; }
+.movie-item:nth-child(4) { animation-delay: 0.20s; }
+.movie-item:nth-child(5) { animation-delay: 0.25s; }
+.movie-item:nth-child(6) { animation-delay: 0.30s; }
+.movie-item:nth-child(7) { animation-delay: 0.35s; }
+.movie-item:nth-child(8) { animation-delay: 0.40s; }
+.movie-item:nth-child(9) { animation-delay: 0.45s; }
+.movie-item:nth-child(10) { animation-delay: 0.50s; }
+
+.movie-item:hover {
+  border-color: var(--border-hover);
+  box-shadow: var(--shadow-glow), var(--shadow-sm);
+  transform: translateY(-1px);
+}
+
+/* Watched state */
+.movie-item.watched {
+  border-color: transparent;
+  background: var(--watched-bg);
+}
+.movie-item.watched:hover {
+  border-color: rgba(168,137,90,0.2);
+  box-shadow: 0 0 16px rgba(168,137,90,0.08);
+}
+
+/* ── Checkbox ── */
+.checkbox {
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  border: 2px solid var(--border-default);
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition:
+    all var(--duration-base) var(--ease-spring);
+}
+.movie-item:hover .checkbox {
+  border-color: rgba(212,168,83,0.4);
+}
+.movie-item.watched .checkbox {
+  background: var(--watched);
+  border-color: var(--watched);
+  box-shadow: 0 0 10px rgba(168,137,90,0.25);
+}
+.checkbox svg {
+  opacity: 0;
+  transform: scale(0.3) rotate(-30deg);
+  transition: all 0.35s var(--ease-spring);
+}
+.movie-item.watched .checkbox svg {
+  opacity: 1;
+  transform: scale(1) rotate(0deg);
+}
+
+/* ── Movie info ── */
+.movie-info {
+  flex: 1;
+  min-width: 0;
+}
+.movie-title {
+  font-size: var(--text-base);
+  font-weight: 580;
+  letter-spacing: -0.2px;
+  transition: color var(--duration-base) var(--ease-out);
+  line-height: var(--lh-base);
+}
+.movie-item.watched .movie-title {
+  color: var(--text-tertiary);
+  text-decoration: line-through;
+  text-decoration-color: rgba(92,87,82,0.5);
+  text-decoration-thickness: 1px;
+}
+.movie-meta {
+  font-size: var(--text-xs);
+  color: var(--text-tertiary);
+  margin-top: 3px;
+  letter-spacing: 0.2px;
+  transition: color var(--duration-base) var(--ease-out);
+}
+.movie-item.watched .movie-meta { color: var(--watched); }
+
+/* ── Delete button ── */
+.delete-btn {
+  width: 30px;
+  height: 30px;
+  border-radius: var(--radius-full);
+  border: none;
+  background: transparent;
+  color: var(--text-tertiary);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  transform: scale(0.8);
+  transition:
+    opacity var(--duration-fast) var(--ease-out),
+    transform var(--duration-fast) var(--ease-out),
+    background var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
+  flex-shrink: 0;
+  font-size: 13px;
+}
+.movie-item:hover .delete-btn {
+  opacity: 1;
+  transform: scale(1);
+}
+.delete-btn:hover {
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+
+/* ══════════════════════════════════════════
+   Add Form
+   ══════════════════════════════════════════ */
+
+.add-form {
+  display: flex;
+  gap: 10px;
+  margin-top: var(--space-2xl);
+}
+.add-form input {
+  flex: 1;
+  background: var(--bg-raised);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 13px 16px;
+  font-size: var(--text-base);
+  color: var(--text-primary);
+  outline: none;
+  transition:
+    border-color var(--duration-base) var(--ease-out),
+    box-shadow var(--duration-base) var(--ease-out);
+  font-family: inherit;
+  letter-spacing: -0.1px;
+}
+.add-form input:focus {
+  border-color: var(--border-hover);
+  box-shadow: 0 0 0 3px var(--accent-glow);
+}
+.add-form input::placeholder { color: var(--text-tertiary); }
+
+.add-form button {
+  background: linear-gradient(135deg, #d4a853 0%, #bf9642 100%);
+  color: #0a0a0f;
+  border: none;
+  border-radius: var(--radius-md);
+  padding: 13px 24px;
+  font-size: var(--text-base);
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    filter var(--duration-fast) var(--ease-out),
+    box-shadow var(--duration-fast) var(--ease-out),
+    transform var(--duration-fast) var(--ease-spring);
+  font-family: inherit;
+  white-space: nowrap;
+  letter-spacing: -0.1px;
+}
+.add-form button:hover {
+  filter: brightness(1.08);
+  box-shadow: var(--shadow-glow);
+}
+.add-form button:active { transform: scale(0.96); }
+
+/* ══════════════════════════════════════════
+   Empty State
+   ══════════════════════════════════════════ */
+
+.empty {
+  text-align: center;
+  padding: 36px 20px 28px;
+  color: var(--text-tertiary);
+}
+.empty .icon {
+  font-size: 40px;
+  margin-bottom: 10px;
+  opacity: 0.5;
+}
+.empty p {
+  font-size: var(--text-sm);
+  line-height: 1.7;
+  color: var(--text-tertiary);
+}
+
+/* ══════════════════════════════════════════
+   Download Section
+   ══════════════════════════════════════════ */
+
+.download-bar {
+  text-align: center;
+  margin-top: var(--space-2xl);
+  padding: 20px;
+  background: var(--bg-glass);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+}
+.download-bar p {
+  font-size: var(--text-xs);
+  color: var(--text-tertiary);
+  margin-bottom: 12px;
+  line-height: 1.6;
+  letter-spacing: 0.2px;
+}
+.download-bar button {
+  background: transparent;
+  color: var(--accent);
+  border: 1px solid rgba(212,168,83,0.3);
+  border-radius: var(--radius-sm);
+  padding: 9px 22px;
+  font-size: var(--text-sm);
+  font-weight: 550;
+  cursor: pointer;
+  transition:
+    background var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out),
+    box-shadow var(--duration-fast) var(--ease-out);
+  font-family: inherit;
+  letter-spacing: 0.2px;
+}
+.download-bar button:hover {
+  background: var(--accent);
+  color: var(--bg-base);
+  box-shadow: var(--shadow-glow);
+}
+
+/* ══════════════════════════════════════════
+   Footer
+   ══════════════════════════════════════════ */
+
+footer {
+  text-align: center;
+  margin-top: var(--space-2xl);
+  font-size: var(--text-xs);
+  color: var(--text-tertiary);
+  letter-spacing: 0.4px;
+}
+footer span { color: var(--accent); font-weight: 580; }
+
+/* ══════════════════════════════════════════
+   Keyframes
+   ══════════════════════════════════════════ */
+
+@keyframes itemSlideIn {
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes checkPop {
+  0% { transform: scale(1); }
+  30% { transform: scale(1.04); }
+  60% { transform: scale(0.97); }
+  100% { transform: scale(1); }
+}
+.movie-item.just-checked {
+  animation: checkPop 0.45s var(--ease-spring);
+}
+
+@keyframes countUp {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.stat-card .num.updating {
+  animation: countUp 0.5s var(--ease-out);
+}
+</style>
+</head>
+<body>
+
+<div class="container">
+  <header>
+    <h1>电影清单</h1>
+    <p class="subtitle">好的电影值得等待，看过的值得标记</p>
+  </header>
+
+  <!-- Stats -->
+  <div class="stats">
+    <div class="stat-card">
+      <div class="num" id="totalCount">0</div>
+      <div class="label">全部</div>
+    </div>
+    <div class="stat-card">
+      <div class="num" id="watchedCount">0</div>
+      <div class="label">已看</div>
+    </div>
+    <div class="stat-card">
+      <div class="num" id="unwatchedCount">0</div>
+      <div class="label">待看</div>
+    </div>
+  </div>
+
+  <!-- Unwatched -->
+  <div class="section-title">待看</div>
+  <div class="movie-list" id="unwatchedList"></div>
+  <div class="empty" id="unwatchedEmpty">
+    <div class="icon">&#183; &#183; &#183;</div>
+    <p>全部看完了<br>添加新的电影吧</p>
+  </div>
+
+  <!-- Watched -->
+  <div class="section-title">已看</div>
+  <div class="movie-list" id="watchedList"></div>
+  <div class="empty" id="watchedEmpty">
+    <div class="icon">&#183; &#183; &#183;</div>
+    <p>还没有看过的电影<br>开始你的观影之旅</p>
+  </div>
+
+  <!-- Add form -->
+  <div class="add-form">
+    <input type="text" id="movieInput" placeholder="输入电影名称，按 Enter 添加…" autocomplete="off">
+    <button id="addBtn">添加</button>
+  </div>
+
+  <!-- Download -->
+  <div class="download-bar">
+    <p>保存到桌面，双击即可打开，永不失效<br>数据自动存在浏览器里，无需联网</p>
+    <button onclick="downloadSelf()">保存到桌面</button>
+  </div>
+
+  <footer>
+    数据保存在本地 &middot; 每月 <span>1 日</span> 自动提醒回顾
+  </footer>
+</div>
+
+<script>
+const STORAGE_KEY = 'movie_watchlist_data';
+
+let movies = [];
+
+function load() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) movies = JSON.parse(raw);
+  } catch(e) {
+    movies = [];
+  }
+  if (movies.length === 0) {
+    const now = new Date().toISOString();
+    movies = [
+      { id: genId(), title: '一一', addedAt: now, watched: false, watchedAt: null },
+      { id: genId(), title: '给阿么的情书', addedAt: now, watched: false, watchedAt: null },
+    ];
+    save();
+  }
+}
+
+function save() { localStorage.setItem(STORAGE_KEY, JSON.stringify(movies)); }
+function genId() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+
+// ── Animated number update ──
+function animateStat(el, target) {
+  const current = parseInt(el.textContent, 10);
+  if (current === target) return;
+  const duration = 400;
+  const start = performance.now();
+  const from = current;
+  function tick(now) {
+    const elapsed = now - start;
+    const progress = Math.min(elapsed / duration, 1);
+    const eased = 1 - Math.pow(1 - progress, 3); // ease-out cubic
+    el.textContent = Math.round(from + (target - from) * eased);
+    if (progress < 1) requestAnimationFrame(tick);
+    else el.textContent = target;
+  }
+  requestAnimationFrame(tick);
+}
+
+// ── Render ──
+function render(animateStats) {
+  const unwatched = movies.filter(m => !m.watched);
+  const watched = movies.filter(m => m.watched);
+
+  if (animateStats) {
+    animateStat(document.getElementById('totalCount'), movies.length);
+    animateStat(document.getElementById('watchedCount'), watched.length);
+    animateStat(document.getElementById('unwatchedCount'), unwatched.length);
+  } else {
+    document.getElementById('totalCount').textContent = movies.length;
+    document.getElementById('watchedCount').textContent = watched.length;
+    document.getElementById('unwatchedCount').textContent = unwatched.length;
+  }
+
+  renderList('unwatchedList', unwatched);
+  renderList('watchedList', watched);
+
+  document.getElementById('unwatchedEmpty').style.display = unwatched.length === 0 ? 'block' : 'none';
+  document.getElementById('watchedEmpty').style.display = watched.length === 0 ? 'block' : 'none';
+}
+
+function renderList(listId, items) {
+  const el = document.getElementById(listId);
+  el.innerHTML = items.map((m, i) => `
+    <div class="movie-item ${m.watched ? 'watched' : ''}" data-id="${m.id}" onclick="toggleWatched('${m.id}')">
+      <div class="checkbox">
+        <svg width="11" height="9" viewBox="0 0 11 9" fill="none">
+          <path d="M1 4.2L4.2 7.5L10 1.5" stroke="white" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+      <div class="movie-info">
+        <div class="movie-title">${escapeHtml(m.title)}</div>
+        <div class="movie-meta">
+          ${m.watched
+            ? '已看 · ' + formatDate(m.watchedAt)
+            : '添加于 ' + formatDate(m.addedAt)}
+        </div>
+      </div>
+      <button class="delete-btn" onclick="event.stopPropagation();deleteMovie('${m.id}')" title="删除">&times;</button>
+    </div>
+  `).join('');
+}
+
+function escapeHtml(str) {
+  const div = document.createElement('div');
+  div.textContent = str;
+  return div.innerHTML;
+}
+
+function formatDate(isoStr) {
+  if (!isoStr) return '';
+  const d = new Date(isoStr);
+  const now = new Date();
+  const diff = now - d;
+  if (diff < 60000) return '刚刚';
+  if (diff < 3600000) return Math.floor(diff / 60000) + ' 分钟前';
+  if (diff < 86400000) return Math.floor(diff / 3600000) + ' 小时前';
+  const y = d.getFullYear();
+  const m = d.getMonth() + 1;
+  const day = d.getDate();
+  return y + '/' + m + '/' + day;
+}
+
+// ── Actions ──
+function toggleWatched(id) {
+  const m = movies.find(m => m.id === id);
+  if (!m) return;
+  m.watched = !m.watched;
+  m.watchedAt = m.watched ? new Date().toISOString() : null;
+  save();
+  render(true);
+
+  const el = document.querySelector(`[data-id="${id}"]`);
+  if (el) {
+    el.classList.add('just-checked');
+    setTimeout(() => el.classList.remove('just-checked'), 450);
+  }
+}
+
+function deleteMovie(id) {
+  if (!confirm('确认删除这部电影？')) return;
+  movies = movies.filter(m => m.id !== id);
+  save();
+  render(true);
+}
+
+function addMovie(title) {
+  title = title.trim();
+  if (!title) return;
+  if (movies.some(m => m.title === title)) {
+    alert('这部电影已经在清单里了');
+    return;
+  }
+  movies.push({
+    id: genId(),
+    title,
+    addedAt: new Date().toISOString(),
+    watched: false,
+    watchedAt: null
+  });
+  save();
+  render(true);
+}
+
+// ── Init ──
+load();
+render(false);
+
+// ── Events ──
+document.getElementById('addBtn').addEventListener('click', () => {
+  const input = document.getElementById('movieInput');
+  addMovie(input.value);
+  input.value = '';
+  input.focus();
+});
+
+document.getElementById('movieInput').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') {
+    const input = document.getElementById('movieInput');
+    addMovie(input.value);
+    input.value = '';
+  }
+});
+
+// ── Download self ──
+function downloadSelf() {
+  const html = document.documentElement.outerHTML;
+  const blob = new Blob(['<!DOCTYPE html>\n' + html], { type: 'text/html;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = '电影清单.html';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+// ── Monthly reminder ──
+(function checkMonthlyReminder() {
+  const REMINDER_KEY = 'movie_last_reminder_month';
+  const now = new Date();
+  const currentMonth = now.getFullYear() + '-' + (now.getMonth() + 1);
+  const lastReminder = localStorage.getItem(REMINDER_KEY);
+  if (lastReminder !== currentMonth) {
+    const unwatched = movies.filter(m => !m.watched);
+    if (unwatched.length > 0) {
+      const list = unwatched.map(m => '• ' + m.title).join('\n');
+      setTimeout(() => {
+        alert('月度观影提醒\n\n本月还有 ' + unwatched.length + ' 部电影待看：\n\n' + list + '\n\n—— 抽空看一部吧');
+      }, 1200);
+    }
+    localStorage.setItem(REMINDER_KEY, currentMonth);
+  }
+})();
+</script>
+
+</body>
+</html>
