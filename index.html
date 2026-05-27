@@ -1052,22 +1052,26 @@ gridToggle.addEventListener('click', () => {
 // ══════════════════════════════════════════
 // Settings
 // ══════════════════════════════════════════
-document.getElementById('apiKeyInput').addEventListener('change', function() {
-  settings.apiKey = this.value.trim();
-  saveSettings();
+let apiKeyTimer;
+document.getElementById('apiKeyInput').addEventListener('input', function() {
+  const val = this.value.trim();
   updateApiStatus();
-  if (settings.apiKey) {
-    toast('API Key 已保存！正在搜索海报…');
-    fetchMissingPosters();
-  } else {
-    toast('API Key 已清除');
-  }
+  clearTimeout(apiKeyTimer);
+  apiKeyTimer = setTimeout(() => {
+    settings.apiKey = val;
+    saveSettings();
+    if (settings.apiKey) {
+      toast('API Key 已保存！正在搜索海报…');
+      fetchMissingPosters();
+    }
+  }, 600);
 });
 
 function updateApiStatus() {
   const el = document.getElementById('apiStatus');
   const hint = document.getElementById('apiHint');
-  if (settings.apiKey && settings.apiKey.length > 5) {
+  const key = document.getElementById('apiKeyInput').value.trim();
+  if (key.length > 5) {
     el.textContent = '● 已连接';
     el.style.color = '#4a9e6b';
     hint.innerHTML = '已连接 TMDB 数据库，返回<a href="#" onclick="document.getElementById(\'searchInput\').focus();return false">首页搜索框</a>试试搜索电影吧';
@@ -1078,10 +1082,15 @@ function updateApiStatus() {
   }
 }
 
-document.getElementById('goalInput').addEventListener('change', function() {
-  settings.goal = parseInt(this.value) || 0;
-  saveSettings();
-  toast(settings.goal ? '年度目标已设：' + settings.goal + ' 部' : '目标已清除');
+let goalTimer;
+document.getElementById('goalInput').addEventListener('input', function() {
+  clearTimeout(goalTimer);
+  goalTimer = setTimeout(() => {
+    settings.goal = parseInt(this.value) || 0;
+    saveSettings();
+    if (activeTab === 'stats') renderStats();
+    toast(settings.goal ? '年度目标已设：' + settings.goal + ' 部' : '目标已清除');
+  }, 600);
 });
 
 document.getElementById('exportBtn').addEventListener('click', () => {
